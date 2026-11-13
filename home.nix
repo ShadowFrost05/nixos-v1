@@ -58,9 +58,11 @@
         co = "checkout";
         s = "status";
       };
+      # Credential-helper для GitHub: токен берётся из gh (~/.config/gh),
+      # а сам helper задекларирован здесь — не нужно писать в read-only конфиг
+      credential."https://github.com".helper = "!${pkgs.gh}/bin/gh auth git-credential";
     };
   };
-
   # ─── Приложения пользователя ─────────────────────────────────
   home.packages = with pkgs; [
     vivaldi
