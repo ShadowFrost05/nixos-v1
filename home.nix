@@ -1,5 +1,6 @@
 # Пользовательская конфигурация (Home Manager).
-# Сюда же позже подключим Hyprland и DMS.
+# Конфиг Hyprland здесь НЕ декларируем: им управляет DMS (dms setup + настройки),
+# иначе файлы стали бы read-only и настройки DMS сломались бы.
 
 { pkgs, ... }:
 
@@ -63,10 +64,38 @@
       credential."https://github.com".helper = "!${pkgs.gh}/bin/gh auth git-credential";
     };
   };
+
+  # ─── Курсор ──────────────────────────────────────────────────
+  home.pointerCursor = {
+    package = pkgs.bibata-cursors;
+    name = "Bibata-Modern-Classic";
+    size = 24;
+    gtk.enable = true;
+    x11.enable = true;
+  };
+
+  # ─── GTK-тема, иконки, шрифт ─────────────────────────────────
+  gtk = {
+    enable = true;
+    theme = {
+      package = pkgs.adw-gtk3;
+      name = "adw-gtk3"; # DMS сделает user-копию и перекрасит под обои
+    };
+    iconTheme = {
+      package = pkgs.papirus-icon-theme;
+      name = "Papirus-Dark";
+    };
+    font = {
+      name = "Inter";
+      size = 11;
+    };
+  };
+
   # ─── Приложения пользователя ─────────────────────────────────
   home.packages = with pkgs; [
     vivaldi
     vesktop # Discord с Vencord: качается с GitHub, а не с заблокированного CDN
+    ghostty # терминал; пакетом, а не programs.ghostty — чтобы DMS красил его через matugen
     heroic
     qbittorrent
     libreoffice-fresh

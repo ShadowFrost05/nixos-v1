@@ -52,12 +52,13 @@
   hardware.graphics = {
     enable = true;
     enable32Bit = true; # 32-битные библиотеки для Steam/Proton
+    extraPackages = [ pkgs.nvidia-vaapi-driver ]; # VA-API: аппаратное декодирование видео
   };
 
   services.xserver.videoDrivers = [ "nvidia" ];
 
   hardware.nvidia = {
-    modesetting.enable = true; # обязательно для Wayland (GNOME сейчас, Hyprland потом)
+    modesetting.enable = true; # обязательно для Wayland
     open = true;               # открытые модули ядра: рекомендуются для Turing,
                                # а с ветки 590 проприетарных модулей больше нет
     nvidiaSettings = true;
@@ -66,13 +67,51 @@
   };
 
   # ─── Рабочий стол ────────────────────────────────────────────
-  # Временно GNOME — запасной рабочий стол, пока не встанет Hyprland + DMS
-  services.displayManager.gdm.enable = true;
+  # Логин: Dux Greeter (greetd) вместо GDM
+  services.displayManager.gdm.enable = false;
+  programs.dms-greeter = {
+    enable = true;
+    compositor.name = "hyprland"; # сессия по умолчанию
+  };
+  
+  # GNOME остаётся как запасная сессия
   services.desktopManager.gnome.enable = true;
   services.xserver.xkb.layout = "us";
 
-  # Нативный Wayland для Chromium/Electron-приложений (Vivaldi, Discord)
-  environment.sessionVariables.NIXOS_OZONE_WL = "1";
+  # Hyprland из nixpkgs (с 0.55 конфиг в Lua: ~/.config/hypr/hyprland.lua)
+  programs.hyprland = {
+    enable = true;
+    withUWSM = true; # сессия через UWSM: корректный graphical-session.target для systemd
+  };
+
+  # DMS (Dux Modular Shell) 2.1 — модуль подключён во flake.nix
+  # Бар, лаунчер, уведомления, локскрин, polkit-агент, темы из обоев
+  programs.dank-material-shell = {
+    enable = true;
+    systemd.enable = true; # автостарт dms.service вместе с графической сессией
+    # matugen, dgop, cava, khal, wtype — подтягиваются модулем по умолчанию
+  };
+
+  # Поиск файлов для лаунчера DMS
+  programs.dsearch.enable = true;
+
+  # Переменные сессии: Wayland для Electron/Chromium, NVIDIA, Qt-темы под DMS
+  environment.sessionVariables = {
+    NIXOS_OZONE_WL = "1";
+    ELECTRON_OZONE_PLATFORM_HINT = "auto";
+    LIBVA_DRIVER_NAME = "nvidia";
+    __GLX_VENDOR_LIBRARY_NAME = "nvidia";
+    NVD_BACKEND = "direct"; # для nvidia-vaapi-driver
+    QT_QPA_PLATFORM = "wayland";
+    QT_QPA_PLATFORMTHEME = "gtk3";
+    QT_QPA_PLATFORMTHEME_QT6 = "gtk3";
+  };
+
+  # Hyprland/uwsm выставляет XDG_MENU_PREFIX=hyprland-, но upstream не поставляет
+  # файл меню под этим именем — KDE/Qt-приложения не могут построить дерево меню.
+  # Подсовываем готовый menu-файл из gnome-menus под нужным именем.
+  environment.etc."xdg/menus/hyprland-applications.menu".source =
+    "${pkgs.gnome-menus}/etc/xdg/menus/gnome-applications.menu";
 
   # ─── Звук (PipeWire) ─────────────────────────────────────────
   security.rtkit.enable = true;
@@ -124,7 +163,9 @@
 
   # ─── Шрифты ──────────────────────────────────────────────────
   fonts.packages = with pkgs; [
-    nerd-fonts.jetbrains-mono # терминал + иконки (пригодится и для DMS)
+    nerd-fonts.jetbrains-mono # терминал + иконки
+    inter                     # UI-шрифт DMS
+    material-symbols          # иконки бара и виджетов DMS
   ];
 
   # ─── Системные пакеты (приложения пользователя — в home.nix) ─
@@ -138,6 +179,7 @@
     btop
     fastfetch
     distrobox
+    adw-gtk3 # динамическое GTK3-темизирование под цвета обоев (matugen)
     # GNOME-утилиты — уберём вместе с GNOME
     gnome-tweaks
     gnome-extension-manager
@@ -148,7 +190,7 @@
   nix.settings = {
     experimental-features = [ "nix-command" "flakes" ];
     auto-optimise-store = true;
-    trusted-users = [ "root" "@wheel" ]; # доверенные кэши без sudo (пригодится для DMS)
+    trusted-users = [ "root" "@wheel" ]; # доверенные кэши без sudo
   };
 
   nix.gc = {
